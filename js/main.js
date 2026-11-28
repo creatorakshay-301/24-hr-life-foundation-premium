@@ -4,7 +4,47 @@ document.addEventListener('DOMContentLoaded',()=>{
  const current=(location.pathname.split('/').pop()||'index.html').replace('.html','');
  document.querySelectorAll('[data-nav]').forEach(a=>{if(a.dataset.nav===current || (current==='index'&&a.dataset.nav==='home'))a.classList.add('active');});
  const lang=document.getElementById('languageSelect');
- function setLanguage(code){const dict=window.translations?.[code];if(!dict)return;document.documentElement.lang=code;document.querySelectorAll('[data-i18n]').forEach(el=>{const key=el.dataset.i18n;if(dict[key]!==undefined)el.innerHTML=dict[key];});localStorage.setItem('foundation-language',code);}
+ const originalTextNodes=new WeakMap();
+ let textNodesCaptured=false;
+ function setLanguage(code){
+  const dict=window.translations?.[code];
+  if(!dict)return;
+  document.documentElement.lang=code;
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+   const key=el.dataset.i18n;
+   if(dict[key]!==undefined)el.innerHTML=dict[key];
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el=>{
+   const key=el.dataset.i18nPlaceholder;
+   if(dict[key]!==undefined)el.setAttribute('placeholder',dict[key]);
+  });
+  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+  let node;
+  while((node=walker.nextNode())){
+   if(!textNodesCaptured){originalTextNodes.set(node,node.nodeValue);}
+   if(node.parentElement?.closest('[data-i18n]'))continue;
+   const original=originalTextNodes.get(node)||node.nodeValue;
+   const value=(original||'').trim();
+   if(!value)continue;
+   const translated=dict.texts?.[value];
+   if(translated!==undefined){
+    node.nodeValue=node.nodeValue.replace(value,translated);
+   }else if(code==='en'){
+    node.nodeValue=original;
+   }
+  }
+  textNodesCaptured=true;
+  document.querySelectorAll('[placeholder]').forEach(el=>{
+   const original=el.dataset.originalPlaceholder||el.getAttribute('placeholder');
+   if(!el.dataset.originalPlaceholder)el.dataset.originalPlaceholder=original;
+   if(dict.placeholders?.[el.dataset.originalPlaceholder]!==undefined){
+    el.setAttribute('placeholder',dict.placeholders[el.dataset.originalPlaceholder]);
+   }else if(code==='en'){
+    el.setAttribute('placeholder',el.dataset.originalPlaceholder);
+   }
+  });
+  localStorage.setItem('foundation-language',code);
+ }
  if(lang){const saved=localStorage.getItem('foundation-language')||'en';lang.value=saved;setLanguage(saved);lang.addEventListener('change',()=>setLanguage(lang.value));}
  const year=document.getElementById('year');if(year)year.textContent=new Date().getFullYear();
  const amountButtons=[...document.querySelectorAll('.amount-option')],custom=document.getElementById('customAmount'),selected=document.getElementById('selectedAmount'),enquiry=document.getElementById('donationEnquiry');let chosen=1000;
